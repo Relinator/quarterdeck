@@ -1,0 +1,18 @@
+---
+# PersistentVolumeClaim for Quarterdeck state (roles, user preferences).
+# Uses OCI Block Volume (oci-bv StorageClass) available in OKE.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: quarterdeck-state
+  namespace: quarterdeck
+  labels:
+    app.kubernetes.io/name: quarterdeck
+    app.kubernetes.io/component: state
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: oci-bv
+  resources:
+    requests:
+      storage: 1Gi
