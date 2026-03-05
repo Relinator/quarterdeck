@@ -72,6 +72,64 @@ def namespaces_blocks(namespaces: list[client.V1Namespace]) -> list[dict[str, An
     ]
 
 
+def deployments_blocks(deployments: list[client.V1Deployment], namespace: str) -> list[dict[str, Any]]:
+    """Render a deployment list as Slack blocks."""
+    if not deployments:
+        return [
+            {
+                "type": "section",
+                "text": {"type": "mrkdwn", "text": f"No deployments found in `{namespace}`."},
+            }
+        ]
+
+    rows = []
+    for dep in deployments:
+        name = dep.metadata.name
+        desired = dep.spec.replicas or 0
+        ready = (dep.status.ready_replicas or 0) if dep.status else 0
+        available = (dep.status.available_replicas or 0) if dep.status else 0
+        
+        # Status indicator
+        if ready == desired and available == desired and desired > 0:
+            emoji = ":large_green_circle:"
+            status = "Ready"
+        elif ready == 0 and desired > 0:
+            emoji = ":red_circle:"
+            status = "Unavailable"
+        elif ready < desired:
+            emoji = ":large_yellow_circle:"
+            status = "Partial"
+        else:
+            emoji = ":white_circle:"
+            status = "Unknown"
+        
+        rows.append(
+            f"{emoji} `{name}` — {status} "
+            f"({ready}/{desired} ready, {available} available)"
+        )
+
+    header = f"*Deployments in `{namespace}`* ({len(deployments)} total)"
+    blocks: list[dict[str, Any]] = [
+        {"type": "header", "text": {"type": "plain_text", "text": f"Deployments — {namespace}"}},
+        {"type": "section", "text": {"type": "mrkdwn", "text": header}},
+        {"type": "divider"},
+    ]
+    # Slack sections have a 3000-char limit; chunk rows.
+    chunk: list[str] = []
+    for row in rows:
+        chunk.append(row)
+        if len("\n".join(chunk)) > 2800:
+            blocks.append(
+                {"type": "section", "text": {"type": "mrkdwn", "text": "\n".join(chunk[:-1])}}
+            )
+            chunk = [chunk[-1]]
+    if chunk:
+        blocks.append(
+            {"type": "section", "text": {"type": "mrkdwn", "text": "\n".join(chunk)}}
+        )
+    return blocks
+
+
 def logs_blocks(pod: str, logs: str, namespace: str, lines: int) -> list[dict[str, Any]]:
     # Slack code blocks max ~3000 chars; truncate gracefully.
     max_chars = 2800

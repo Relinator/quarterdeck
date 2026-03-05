@@ -5,11 +5,11 @@ Roles
 -----
 admin    – full access including role management
 operator – view + scale / restart / deploy
-viewer   – read-only (pods, logs, namespaces)
+viewer   – read-only (pods, logs, namespaces, deployments)
 
 Permissions
 -----------
-view_pods, view_logs, view_namespaces
+view_pods, view_logs, view_namespaces, view_deployments
 scale, restart, deploy
 manage_roles
 """
@@ -28,16 +28,16 @@ logger = logging.getLogger(__name__)
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {
-        "view_pods", "view_logs", "view_namespaces",
+        "view_pods", "view_logs", "view_namespaces", "view_deployments",
         "scale", "restart", "deploy",
         "manage_roles",
     },
     "operator": {
-        "view_pods", "view_logs", "view_namespaces",
+        "view_pods", "view_logs", "view_namespaces", "view_deployments",
         "scale", "restart", "deploy",
     },
     "viewer": {
-        "view_pods", "view_logs", "view_namespaces",
+        "view_pods", "view_logs", "view_namespaces", "view_deployments",
     },
 }
 

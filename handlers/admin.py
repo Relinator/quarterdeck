@@ -7,6 +7,7 @@ Commands
 /qd-revoke @user        – remove a Slack user's role
 /qd-roles               – list all users and their roles
 /qd-whoami              – show your own role
+/help                   – show available commands based on your role
 """
 from __future__ import annotations
 
@@ -17,10 +18,12 @@ from slack_bolt import App
 
 from k8s.slack_utils import error_block, success_block
 from state.roles import (
+    ROLE_PERMISSIONS,
     VALID_ROLES,
     admin_count,
     all_roles,
     get_role,
+    has_permission,
     require_permission,
     revoke_role,
     set_role,
@@ -120,3 +123,76 @@ def register_admin_handlers(app: App) -> None:
                     ),
                 },
             }])
+    @app.command("/help")
+    def handle_help(ack, say, command):
+        ack()
+        user_id = command["user_id"]
+        role = get_role(user_id)
+        
+        # Define commands by permission with descriptions
+        command_list = [
+            # Viewer commands
+            ("view_pods", "/pods [namespace]", "List pods with status"),
+            ("view_pods", "/pod-describe <pod> [namespace]", "Describe a pod"),
+            ("view_pods", "/pod-logs <pod> [--namespace ns] [--lines n] [--container c]", "Fetch pod logs"),
+            ("view_pods", "/pod-pin <pod>", "Pin a pod to your quick list"),
+            ("view_pods", "/pod-unpin <pod>", "Unpin a pod"),
+            ("view_pods", "/pod-pins", "Show your pinned pods"),
+            ("view_namespaces", "/namespaces", "List all namespaces"),
+            ("view_namespaces", "/use-ns <namespace>", "Set your default namespace"),
+            ("view_namespaces", "/my-ns", "Show your current default namespace"),
+            ("view_deployments", "/deployments [namespace]", "List deployments with status"),
+            ("view_deployments", "/deployment-describe <deployment> [namespace]", "Describe a deployment"),
+            # Operator commands
+            ("scale", "/scale <deployment> <replicas> [namespace]", "Scale a deployment"),
+            ("restart", "/restart <deployment> [namespace]", "Rollout restart a deployment"),
+            ("deploy", "/deploy <deployment> <image> [namespace]", "Update container image"),
+            # Admin commands
+            ("manage_roles", "/qd-grant @user <role>", "Grant a role"),
+            ("manage_roles", "/qd-revoke @user", "Revoke a role"),
+            ("manage_roles", "/qd-roles", "List all user roles"),
+        ]
+        
+        # Build the help message
+        if not role:
+            text = (
+                ":information_source: *Quarterdeck Help*\n\n"
+                "You don't have a role yet. Ask an admin to grant you one with `/qd-grant`.\n\n"
+                "*Available to everyone:*\n"
+                "  • `/qd-whoami` — Show your role\n"
+                "  • `/help` — Show this help message\n\n"
+                f"*Available roles:* {', '.join(f'`{r}`' for r in sorted(VALID_ROLES))}"
+            )
+        else:
+            # Filter commands by what the user has permission for
+            viewer_cmds = []
+            operator_cmds = []
+            admin_cmds = []
+            
+            for perm, cmd, desc in command_list:
+                if has_permission(user_id, perm):
+                    entry = f"  • `{cmd}` — {desc}"
+                    if perm in ["view_pods", "view_namespaces", "view_deployments"]:
+                        viewer_cmds.append(entry)
+                    elif perm in ["scale", "restart", "deploy"]:
+                        operator_cmds.append(entry)
+                    elif perm == "manage_roles":
+                        admin_cmds.append(entry)
+            
+            text = f":information_source: *Quarterdeck Help* — Your role: `{role}`\n\n"
+            
+            if viewer_cmds:
+                text += "*Viewing & Inspection:*\n" + "\n".join(viewer_cmds) + "\n\n"
+            
+            if operator_cmds:
+                text += "*Operations:*\n" + "\n".join(operator_cmds) + "\n\n"
+            
+            if admin_cmds:
+                text += "*Administration:*\n" + "\n".join(admin_cmds) + "\n\n"
+            
+            text += "*Utility:*\n  • `/qd-whoami` — Show your role\n  • `/help` — Show this help message"
+        
+        say(blocks=[{
+            "type": "section",
+            "text": {"type": "mrkdwn", "text": text},
+        }])

@@ -16,6 +16,8 @@ Runs inside the cluster via Socket Mode — no public ingress required.
 | `/namespaces` | viewer | List all namespaces |
 | `/use-ns <namespace>` | viewer | Set your default namespace |
 | `/my-ns` | viewer | Show your current default namespace |
+| `/deployments [namespace]` | viewer | List deployments with status |
+| `/deployment-describe <deployment> [namespace]` | viewer | Describe a deployment |
 | `/scale <deployment> <replicas> [namespace]` | operator | Scale a deployment |
 | `/restart <deployment> [namespace]` | operator | Rollout restart a deployment |
 | `/deploy <deployment> <image> [namespace]` | operator | Update container image |
@@ -23,6 +25,7 @@ Runs inside the cluster via Socket Mode — no public ingress required.
 | `/qd-revoke @user` | admin | Revoke a role |
 | `/qd-roles` | admin | List all user roles |
 | `/qd-whoami` | any | Show your role |
+| `/help` | any | Show available commands for your role |
 
 **Roles:** `viewer` → `operator` → `admin`
 
@@ -158,6 +161,7 @@ quarterdeck/
 │   ├── pods.py                # /pods, /pod-describe, /pod-pin*
 │   ├── logs.py                # /pod-logs
 │   ├── namespaces.py          # /namespaces, /use-ns, /my-ns
+│   ├── deployments.py         # /deployments, /deployment-describe
 │   ├── operations.py          # /scale, /restart, /deploy
 │   └── admin.py               # /qd-grant, /qd-revoke, /qd-roles, /qd-whoami
 ├── state/

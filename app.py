@@ -36,6 +36,7 @@ app = App(token=os.environ["SLACK_BOT_TOKEN"])
 
 # ── Register handlers ─────────────────────────────────────────────────────────
 from handlers.admin import register_admin_handlers
+from handlers.deployments import register_deployment_handlers
 from handlers.logs import register_log_handlers
 from handlers.namespaces import register_namespace_handlers
 from handlers.operations import register_operation_handlers
@@ -45,6 +46,7 @@ register_pod_handlers(app)
 register_log_handlers(app)
 register_namespace_handlers(app)
 register_operation_handlers(app)
+register_deployment_handlers(app)
 register_admin_handlers(app)
 
 logger.info("All handlers registered.")
