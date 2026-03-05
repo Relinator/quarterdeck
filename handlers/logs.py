@@ -1,9 +1,10 @@
 """
-Slash-command handler for pod log retrieval.
+Command handler for pod log retrieval.
 
 Commands
 --------
-/pod-logs <pod> [--namespace ns] [--lines n] [--container c]
+/qd logs <pod> [--namespace ns] [--lines n] [--container c]
+/qd pod-logs <pod> [--namespace ns] [--lines n] [--container c]
 """
 from __future__ import annotations
 
@@ -12,12 +13,10 @@ import os
 import re
 
 from kubernetes.client.rest import ApiException
-from slack_bolt import App
 
 from k8s import client as k8s
 from k8s.slack_utils import error_block, logs_blocks
 from state.pod_store import get_user_namespace
-from state.roles import require_permission
 
 logger = logging.getLogger(__name__)
 
@@ -55,36 +54,31 @@ def _parse_args(text: str) -> tuple[str, str | None, int, str | None]:
     return pod_name, namespace, lines, container
 
 
-def register_log_handlers(app: App) -> None:
+def handle_logs(ack, say, command, logger=logger):
+    text = (command.get("text") or "").strip()
+    if not text:
+        say(blocks=error_block(
+            "Usage: `/qd logs <pod> [--namespace ns] [--lines n] [--container c]`"
+        ))
+        return
 
-    @app.command("/pod-logs")
-    @require_permission("view_logs")
-    def handle_pod_logs(ack, say, command, logger=logger):
-        ack()
-        text = (command.get("text") or "").strip()
-        if not text:
-            say(blocks=error_block(
-                "Usage: `/pod-logs <pod> [--namespace ns] [--lines n] [--container c]`"
-            ))
-            return
+    pod_name, namespace, lines, container = _parse_args(text)
+    if not pod_name:
+        say(blocks=error_block("Pod name is required."))
+        return
 
-        pod_name, namespace, lines, container = _parse_args(text)
-        if not pod_name:
-            say(blocks=error_block("Pod name is required."))
-            return
+    namespace = namespace or get_user_namespace(command["user_id"])
 
-        namespace = namespace or get_user_namespace(command["user_id"])
-
-        try:
-            raw_logs = k8s.get_pod_logs(
-                name=pod_name,
-                namespace=namespace,
-                container=container,
-                tail_lines=lines,
-            )
-            say(blocks=logs_blocks(pod_name, raw_logs or "(no output)", namespace, lines))
-        except ApiException as exc:
-            logger.error("get_pod_logs(%s/%s): %s", namespace, pod_name, exc)
-            say(blocks=error_block(
-                f"Could not fetch logs for `{pod_name}` in `{namespace}`: {exc.reason}"
-            ))
+    try:
+        raw_logs = k8s.get_pod_logs(
+            name=pod_name,
+            namespace=namespace,
+            container=container,
+            tail_lines=lines,
+        )
+        say(blocks=logs_blocks(pod_name, raw_logs or "(no output)", namespace, lines))
+    except ApiException as exc:
+        logger.error("get_pod_logs(%s/%s): %s", namespace, pod_name, exc)
+        say(blocks=error_block(
+            f"Could not fetch logs for `{pod_name}` in `{namespace}`: {exc.reason}"
+        ))

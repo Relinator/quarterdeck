@@ -5,29 +5,33 @@ Runs inside the cluster via Socket Mode — no public ingress required.
 
 ## Features
 
+All commands are accessed through a single `/qd` slash command with subcommands:
+
 | Command | Permission | Description |
 |---|---|---|
-| `/pods [namespace]` | viewer | List pods with status |
-| `/pod-describe <pod> [namespace]` | viewer | Describe a pod |
-| `/pod-logs <pod> [--namespace ns] [--lines n] [--container c]` | viewer | Fetch pod logs |
-| `/pod-pin <pod>` | viewer | Pin a pod to your quick list |
-| `/pod-unpin <pod>` | viewer | Unpin a pod |
-| `/pod-pins` | viewer | Show your pinned pods |
-| `/namespaces` | viewer | List all namespaces |
-| `/use-ns <namespace>` | viewer | Set your default namespace |
-| `/my-ns` | viewer | Show your current default namespace |
-| `/deployments [namespace]` | viewer | List deployments with status |
-| `/deployment-describe <deployment> [namespace]` | viewer | Describe a deployment |
-| `/scale <deployment> <replicas> [namespace]` | operator | Scale a deployment |
-| `/restart <deployment> [namespace]` | operator | Rollout restart a deployment |
-| `/deploy <deployment> <image> [namespace]` | operator | Update container image |
-| `/qd-grant @user <role>` | admin | Grant a role |
-| `/qd-revoke @user` | admin | Revoke a role |
-| `/qd-roles` | admin | List all user roles |
-| `/qd-whoami` | any | Show your role |
-| `/help` | any | Show available commands for your role |
+| `/qd pods [namespace]` | viewer | List pods with status |
+| `/qd pod-describe <pod> [namespace]` | viewer | Describe a pod |
+| `/qd logs <pod> [--namespace ns] [--lines n] [--container c]` | viewer | Fetch pod logs |
+| `/qd pod-pin <pod>` | viewer | Pin a pod to your quick list |
+| `/qd pod-unpin <pod>` | viewer | Unpin a pod |
+| `/qd pod-pins` | viewer | Show your pinned pods |
+| `/qd namespaces` | viewer | List all namespaces |
+| `/qd use-ns <namespace>` | viewer | Set your default namespace |
+| `/qd my-ns` | viewer | Show your current default namespace |
+| `/qd deployments [namespace]` | viewer | List deployments with status |
+| `/qd deployment-describe <deployment> [namespace]` | viewer | Describe a deployment |
+| `/qd scale <deployment> <replicas> [namespace]` | operator | Scale a deployment |
+| `/qd restart <deployment> [namespace]` | operator | Rollout restart a deployment |
+| `/qd deploy <deployment> <image> [namespace]` | operator | Update container image |
+| `/qd grant @user <role>` | admin | Grant a role |
+| `/qd revoke @user` | admin | Revoke a role |
+| `/qd roles` | admin | List all user roles |
+| `/qd whoami` | any | Show your role |
+| `/qd help` | any | Show available commands for your role |
 
 **Roles:** `viewer` → `operator` → `admin`
+
+> **Note:** All commands use the `/qd` prefix. Only one slash command needs to be registered in Slack. New subcommands can be added without updating Slack configuration.
 
 ---
 
@@ -45,7 +49,10 @@ Runs inside the cluster via Socket Mode — no public ingress required.
 1. Create a new app at <https://api.slack.com/apps>.
 2. Enable **Socket Mode** (Settings → Socket Mode). Copy the **App-Level Token** (`xapp-…`).
 3. Add a **Bot User** (App Home → App Display Name).
-4. Register each slash command (Slash Commands → Create New Command).
+4. Register the `/qd` slash command (Slash Commands → Create New Command):
+   - **Command**: `/qd`
+   - **Short Description**: Quarterdeck Kubernetes operations
+   - **Usage Hint**: `<subcommand> [args]` (e.g., `pods`, `help`, `scale myapp 3`)
 5. Add OAuth scopes under **Bot Token Scopes**:
    - `commands`, `chat:write`, `users:read`
 6. Install the app to your workspace. Copy the **Bot User OAuth Token** (`xoxb-…`).
@@ -148,7 +155,7 @@ print("Done")
 EOF
 ```
 
-After that, use `/qd-grant @user admin` from Slack.
+After that, use `/qd grant @user admin` from Slack.
 
 ---
 
@@ -158,12 +165,13 @@ After that, use `/qd-grant @user admin` from Slack.
 quarterdeck/
 ├── app.py                     # Entry point
 ├── handlers/
-│   ├── pods.py                # /pods, /pod-describe, /pod-pin*
-│   ├── logs.py                # /pod-logs
-│   ├── namespaces.py          # /namespaces, /use-ns, /my-ns
-│   ├── deployments.py         # /deployments, /deployment-describe
-│   ├── operations.py          # /scale, /restart, /deploy
-│   └── admin.py               # /qd-grant, /qd-revoke, /qd-roles, /qd-whoami
+│   ├── dispatcher.py          # /qd command router
+│   ├── pods.py                # Pod inspection commands
+│   ├── logs.py                # Log retrieval commands
+│   ├── namespaces.py          # Namespace management commands
+│   ├── deployments.py         # Deployment inspection commands
+│   ├── operations.py          # Scale, restart, deploy commands
+│   └── admin.py               # Role management and help commands
 ├── state/
 │   ├── roles.py               # RBAC for the bot itself
 │   └── pod_store.py           # User preferences (default namespace, pinned pods)
